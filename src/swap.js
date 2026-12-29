@@ -165,9 +165,14 @@ export function swap(dir) {
     if (hashOf(path.join(m.root, f.rel)) !== f.fixed) throw new Error(`${f.rel} changed after the backup; nothing was changed`);
   }
   saveManifest(dir, { ...m, state: 'swapped', heartbeat: new Date().toISOString() });
-  const dog = spawn(process.execPath, [SELF, '--watch', dir], { detached: true, stdio: 'ignore', windowsHide: true, cwd: HOME });
-  dog.unref();
-  saveManifest(dir, { ...manifestOf(dir), watchdogPid: dog.pid });
+  // lançador intermediário que sai na hora: o vigia fica sem pai e sobrevive a "matar a árvore" (agente interrompendo)
+  // intermediate launcher that exits at once: the watchdog is orphaned and survives a process-tree kill (agent interrupt)
+  spawn(process.execPath, [SELF, '--launch-watch', dir], { detached: true, stdio: 'ignore', windowsHide: true, cwd: HOME }).unref();
+  for (let i = 0; i < 60 && !manifestOf(dir).watchdogPid; i++) sleepSync(50);
+  if (!manifestOf(dir).watchdogPid) {
+    saveManifest(dir, { ...manifestOf(dir), state: 'prepared' }); // nada foi trocado ainda / nothing was swapped yet
+    throw new Error('the watchdog did not start; nothing was changed');
+  }
   for (const f of m.files) {
     const target = path.join(m.root, f.rel);
     if (f.original) writeDurable(target, readFileSync(path.join(dir, 'original', String(f.i))));
@@ -268,6 +273,13 @@ export function restoreAll({ root = projectRoot(), force = false } = {}) {
 }
 
 // ---------- vigia / watchdog ----------
+if (process.argv[2] === '--launch-watch' && path.resolve(process.argv[1] ?? '') === SELF) {
+  const dir = process.argv[3];
+  const dog = spawn(process.execPath, [SELF, '--watch', dir], { detached: true, stdio: 'ignore', windowsHide: true, cwd: HOME });
+  dog.unref();
+  saveManifest(dir, { ...manifestOf(dir), watchdogPid: dog.pid });
+  process.exit(0);
+}
 if (process.argv[2] === '--watch' && path.resolve(process.argv[1] ?? '') === SELF) {
   const dir = process.argv[3];
   const timer = setInterval(() => {

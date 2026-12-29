@@ -312,7 +312,7 @@ export async function record(flowFile, opts = {}) {
     await access(page, flow.login, config, base);
     await saveSession(context, flow.login, config, base);
     page.setDefaultTimeout(dryRun ? 8000 : 15000);
-    if (flow.setup) await flow.setup(api);
+    if (flow.setup) await Promise.resolve().then(() => flow.setup(api));
     // página em branco vira tela de abertura com o título / a blank page becomes an opening slate with the title
     if (page.url() === 'about:blank' && !dryRun) await page.setContent(slate(flow.title, metaText()));
     if (blur.length) {
@@ -374,7 +374,8 @@ export async function record(flowFile, opts = {}) {
   try {
     await progress('finalizing', t('access.finalizing'));
     await Promise.all(cameras.map((c) => c.stop()));
-    if (flow.cleanup) await flow.cleanup(api).catch((e) => warnings.push(t('warn.cleanupFailed', { msg: e.message.split('\n')[0] })));
+    // aceita cleanup síncrono ou async / accepts sync or async cleanup
+    if (flow.cleanup) await Promise.resolve().then(() => flow.cleanup(api)).catch((e) => warnings.push(t('warn.cleanupFailed', { msg: String(e?.message ?? e).split('\n')[0] })));
     await saveSession(context, flow.login, config, base);
     if (cameras.length && recorded && findings.length) {
       await mkdir(path.join(dir, 'findings'), { recursive: true });

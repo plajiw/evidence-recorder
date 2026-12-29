@@ -534,7 +534,8 @@ function renderList() {
       if (flows.size > 1 || items.length > 1) g.append(el('div', { class: 'fhead', text: flow }));
       for (const i of items) {
         const th = el('span', { class: 'thumb' });
-        if (i.thumb) th.append(el('img', { src: fileUrl(i.id, i.thumb), alt: '', loading: 'lazy', onerror: (e) => e.target.remove() })); else th.innerHTML = svg('film').replace('<svg', '<svg width="18" height="18"');
+        const src = i.live ? `/api/frame?id=${encodeURIComponent(i.id)}&t=${Math.floor(Date.now() / 30000)}` : i.thumb && fileUrl(i.id, i.thumb);
+        if (src) th.append(el('img', { src, alt: '', loading: 'lazy', onerror: (e) => e.target.remove() })); if (!src) th.innerHTML = svg('film').replace('<svg', '<svg width="18" height="18"');
         g.append(el('button', { class: 'row', type: 'button', 'aria-current': String(i.id === S.sel), onclick: () => select(i.id) }, th,
           el('span', { style: { minWidth: '0' } }, el('div', { class: 't', text: i.title, title: i.title }),
             el('div', { class: 'm' }, pill(i.status), i.label ? el('span', { class: 'tag accent', text: i.label }) : null, el('span', { text: ago(stampDate(i.stamp)), title: fullDate(stampDate(i.stamp)) })))));
@@ -953,6 +954,7 @@ async function cycle() {
   } catch { S.online = false; renderStatus(); document.title = `${T('offline')} - evrec`; }
   setTimeout(cycle, S.items.some((x) => x.live) ? 500 : 2000);
 }
+addEventListener('hashchange', () => { const id = decodeURIComponent(location.hash.slice(1)); if (id && id !== S.sel) select(id); });
 applyLang(); applyTheme(); cycle();
 </script>
 </body>

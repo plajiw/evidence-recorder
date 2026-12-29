@@ -140,6 +140,15 @@ describe('before-after safe swap', { concurrency: false }, () => {
     assert.deepEqual(snapshot(), s0);
   });
 
+  test('2b. whole process tree killed (agent interrupt): the orphaned watchdog restores', { timeout: 300000 }, async () => {
+    const s0 = snapshot();
+    const { child, dir } = await startHeld();
+    if (process.platform === 'win32') spawnSync('taskkill', ['/PID', String(child.pid), '/T', '/F']);
+    else spawnSync('pkill', ['-KILL', '-P', String(child.pid)]), process.kill(child.pid, 'SIGKILL');
+    assert.ok(await waitFor(() => manifest(dir).state === 'restored'), 'watchdog died with the tree');
+    assert.deepEqual(snapshot(), s0);
+  });
+
   test('3. process and watchdog killed: the next evrec command restores', { timeout: 300000 }, async () => {
     const s0 = snapshot();
     const { child, dir } = await startHeld();
