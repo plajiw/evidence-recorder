@@ -1,0 +1,19 @@
+# Records evidence on pull requests and uploads it as a workflow artifact (nothing is posted anywhere).
+name: evidence
+on: pull_request
+jobs:
+  evidence:
+    runs-on: ubuntu-latest
+    container: mcr.microsoft.com/playwright:v1.64.1-noble
+    services:
+      app:
+        image: ${{ vars.APP_IMAGE }}   # reachable as http://app:3000
+    env:
+      EVREC_OUTPUT: ${{ github.workspace }}/.evrec/evidence
+      EVREC_BROWSER: bundled
+    steps:
+      - uses: actions/checkout@v4
+      - run: npx --yes evidence-recorder@latest record .evrec/flows/*.flow.mjs --base http://app:3000 --network
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: evidence, path: .evrec/evidence/, retention-days: 14 }

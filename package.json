@@ -1,0 +1,22 @@
+{
+  "name": "evidence-recorder",
+  "version": "0.1.0",
+  "description": "Video and screenshot evidence of any web app, recorded headless with network panel, automatic problem detection and proofs. CLI, MCP server and studio for any AI agent.",
+  "type": "module",
+  "private": true,
+  "license": "UNLICENSED",
+  "bin": { "evrec": "bin/evrec.js" },
+  "exports": { ".": { "types": "./types/index.d.ts", "default": "./src/index.js" } },
+  "types": "types/index.d.ts",
+  "files": ["bin", "src", "types", "templates", "schema", "README.md"],
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "test": "node --test \"test/unit/*.test.js\"",
+    "test:e2e": "node --test --test-concurrency=1 \"test/e2e/*.test.js\"",
+    "example": "node examples/buggy-app/server.js"
+  },
+  "dependencies": {
+    "ffmpeg-static": "^5.2.0",
+    "playwright-core": "1.64.1"
+  }
+}

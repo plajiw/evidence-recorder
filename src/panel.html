@@ -1,0 +1,52 @@
+<!doctype html><meta charset="utf-8"><title>evrec panel</title><style>
+*{box-sizing:border-box;margin:0}
+body{background:#18191c;color:#e4e5e8;font:13px/1.45 Inter,"Segoe UI",system-ui,sans-serif;height:100vh;overflow:hidden;display:flex;flex-direction:column}
+#strip{position:relative;height:44px;flex:none;display:flex;align-items:center;gap:10px;padding:0 14px;background:#0f172a;font-size:15px;font-weight:600}
+#strip.error{background:#7f1d1d}#strip.ok{background:#14532d}
+.tag{border-radius:4px;padding:1px 8px;font-size:12px;font-weight:600;letter-spacing:.02em;background:#334155}
+.tag.warn{background:#92400e}.tag.mode{background:#4c1d95}
+#meta{margin-left:auto;font:12px Consolas,ui-monospace,monospace;color:#94a3b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:55%}
+#bar{position:absolute;left:0;bottom:0;height:3px;background:#60a5fa}
+#url{flex:none;padding:3px 14px;background:#111827;color:#9ca3af;font:12px Consolas,ui-monospace,monospace;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-top:1px solid #1f2937}
+#url:empty{display:none}
+#net{flex:1;min-height:0;display:grid;grid-template-columns:57% 43%}
+#list{overflow:hidden}
+table{width:100%;border-collapse:collapse;table-layout:fixed}
+th{font-weight:500;color:#9ca3af;text-align:left;background:#232428}
+th,td{padding:3px 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-bottom:1px solid #2c2d31}
+tr.focus{background:#1e3a5f}.bad{color:#fca5a5}.good{color:#86efac}
+#detail{border-left:1px solid #3f4046;padding:6px 12px;overflow:hidden;display:flex;flex-direction:column;gap:4px}
+#detail b{color:#bfdbfe;overflow-wrap:anywhere;font-weight:600}
+pre{font:12px/1.4 Consolas,ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere;overflow:hidden}
+h4{font-size:11px;color:#9ca3af;font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+#console{flex:none;padding:4px 14px;background:#3b1717;color:#fecaca;font:12px Consolas,ui-monospace,monospace;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#console:empty{display:none}
+</style>
+<div id="strip"></div><div id="url"></div>
+<div id="net"><div id="list"><table><colgroup><col><col style="width:64px"><col style="width:92px"><col style="width:96px"><col style="width:78px"><col style="width:78px"></colgroup>
+<thead><tr><th>Network</th><th>Method</th><th>Status</th><th>Type</th><th>Size</th><th>Time</th></tr></thead><tbody id="rows"></tbody></table></div><div id="detail"></div></div>
+<div id="console"></div>
+<script>
+const el=(t,txt,c)=>{const e=document.createElement(t);e.textContent=txt??'';if(c)e.className=c;return e};
+const kb=n=>n<1000?n+' B':(n/1000).toFixed(1)+' kB',ms=n=>n==null?'-':n<1000?n+' ms':(n/1000).toFixed(2)+' s';
+const compact=t=>{try{return JSON.stringify(JSON.parse(t))}catch{return t}};
+const dec=t=>{try{return decodeURIComponent(t)}catch{return t}};
+const L={finding:'finding',findings:'findings',console:'Console',empty:'No API calls yet'};
+window.labels=l=>Object.assign(L,l);
+window.strip=s=>{const d=document.getElementById('strip');d.className=s.tone||'';d.replaceChildren();
+if(s.n)d.append(el('span',s.n,'tag'));d.append(el('span',s.text));if(s.badge)d.append(el('span',s.badge,'tag mode'));
+if(s.findings)d.append(el('span',s.findings+' '+(s.findings===1?L.finding:L.findings),'tag warn'));d.append(Object.assign(el('span',s.meta),{id:'meta'}));
+if(s.progress){const b=el('div');b.id='bar';b.style.width=s.progress*100+'%';d.append(b)}
+document.getElementById('url').textContent=s.url||''};
+window.net=(items,focus,con)=>{document.getElementById('console').textContent=con?L.console+': '+con:'';
+const rows=Math.floor((innerHeight-44-22-27)/27),api=items.filter(r=>r.type!=='document');
+if(!api.length){const tr=el('tr');const td=el('td',L.empty);td.colSpan=6;td.style.color='#6b7280';tr.append(td);document.getElementById('rows').replaceChildren(tr);document.getElementById('detail').replaceChildren();return}
+document.getElementById('rows').replaceChildren(...api.slice(-rows).map(r=>{const bad=r.status>=400||(r.failure&&r.failure!=='canceled');
+const tr=el('tr','',r.n===focus?'focus':'');const u=new URL(r.url);tr.append(el('td',dec(u.pathname+u.search),bad?'bad':''),el('td',r.method),
+el('td',r.failure?(r.status?r.status+' ':'')+'('+r.failure+')':r.status??'pending',bad?'bad':r.status?'good':''),el('td',r.type),el('td',kb(r.size)),el('td',r.open?'open':ms(r.ms)));return tr}));
+const d=document.getElementById('detail'),r=items.find(x=>x.n===focus);d.replaceChildren();if(!r)return;
+d.append(el('b',r.method+' '+new URL(r.url).pathname));
+if(r.messages.length||r.open){const k=Math.max(3,Math.floor((innerHeight-130)/20));d.append(el('h4','Messages ('+r.messages.length+')'));
+for(const m of r.messages.slice(-k))d.append(el('pre',m.t.toFixed(1)+'s '+(m.direction==='out'?'>':'<')+' '+(m.event?m.event+' ':'')+compact(m.data).slice(0,150),m.direction==='out'?'good':''));return}
+if(r.payload)d.append(el('h4','Payload'),el('pre',compact(r.payload).slice(0,260)));d.append(el('h4','Response'),el('pre',r.response||(r.status===204?'(no content)':'...')))};
+</script>

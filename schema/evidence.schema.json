@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "evrec/evidence@1",
+  "title": "evidence-recorder result.json",
+  "type": "object",
+  "required": ["schema", "kind", "status", "title", "baseURL", "date", "dir"],
+  "properties": {
+    "schema": { "const": "evrec/evidence@1" },
+    "kind": { "enum": ["flow", "scan"] },
+    "status": { "enum": ["passed", "failed", "incomplete"], "description": "passed: all checks true; failed: a check was false; incomplete: the run stopped" },
+    "title": { "type": "string" },
+    "label": { "type": ["string", "null"], "enum": ["before", "after", null] },
+    "viewport": { "enum": ["desktop", "tablet", "mobile"] },
+    "user": { "type": ["string", "null"] },
+    "baseURL": { "type": "string" },
+    "date": { "type": "string", "description": "local time, ISO without zone" },
+    "lang": { "enum": ["en", "pt-BR"] },
+    "version": {
+      "type": "object",
+      "properties": { "branch": { "type": "string" }, "commit": { "type": "string" }, "dirty": { "type": "boolean" }, "api": { "type": ["string", "null"] }, "short": { "type": "string" } }
+    },
+    "failure": { "type": ["object", "null"], "properties": { "step": { "type": "string" }, "reason": { "type": "string" } } },
+    "dir": { "type": "string" },
+    "video": {
+      "type": ["object", "null"],
+      "properties": { "file": { "type": "string" }, "mb": { "type": "number" }, "duration": { "type": "number" }, "resolution": { "type": "string" }, "fps": { "type": "number" } }
+    },
+    "gif": { "type": ["string", "null"] },
+    "contactSheet": { "type": ["string", "null"] },
+    "prints": { "type": "array", "items": { "type": "object", "properties": { "file": { "type": "string" }, "label": { "type": "string" }, "t": { "type": "number" } } } },
+    "steps": { "type": "array", "items": { "type": "object", "properties": { "n": { "type": "integer" }, "title": { "type": "string" }, "t": { "type": "number" }, "ok": { "type": "boolean" } } } },
+    "notes": { "type": "array", "items": { "type": "object", "properties": { "kind": { "enum": ["chapter", "caption", "highlight"] }, "text": { "type": "string" }, "tone": { "type": "string" }, "t": { "type": "number" } } } },
+    "checks": { "type": "array", "items": { "type": "object", "properties": { "description": { "type": "string" }, "ok": { "type": "boolean" }, "reason": { "type": ["string", "null"] }, "t": { "type": "number" } } } },
+    "problems": { "type": "array", "items": { "type": "object", "properties": { "text": { "type": "string" }, "t": { "type": "number" } } } },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "type": { "enum": ["http", "slow", "console", "exception", "message", "text", "i18n", "image", "layout", "loading", "a11y"] },
+          "severity": { "enum": ["error", "warning"] }, "text": { "type": "string" }, "t": { "type": "number" }, "step": { "type": ["string", "null"] }, "image": { "type": "string" }
+        }
+      }
+    },
+    "speedups": { "type": "array" },
+    "requests": { "type": "integer" },
+    "consoleErrors": { "type": "integer" },
+    "warnings": { "type": "array", "items": { "type": "string" } },
+    "cells": { "type": "array", "description": "scan only: user x route results" },
+    "origin": { "type": "object", "description": "what is needed to re-record: project, flow, name, mode, network, viewport, gif, app, baseURL" }
+  }
+}

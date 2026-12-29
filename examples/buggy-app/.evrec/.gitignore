@@ -1,0 +1,4 @@
+evidence/
+*.local.*
+.dry-run/
+knowledge.json
