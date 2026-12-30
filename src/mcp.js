@@ -29,6 +29,9 @@ const TOOLS = [
       viewports: { type: 'array', items: { type: 'string' }, description: 'check every route at each size' }, themes: { type: 'array', items: { type: 'string', enum: ['light', 'dark'] } }, app: str('app name') } } },
   { name: 'evrec_compare', description: 'Side-by-side video and per-step diff of the latest before/after recordings of a flow (or two folders).',
     inputSchema: { type: 'object', properties: { flow: str('flow name recorded with label before and after'), before: str('before folder'), after: str('after folder') } } },
+  { name: 'evrec_export', description: 'Turn a finished recording into another video without recording again: no info strip, faster, without waits, before and after joined. The original is kept.',
+    inputSchema: { type: 'object', required: ['recording'], properties: { recording: str('recording folder, or flow name for the latest one'), speed: { type: 'number', enum: [1, 1.25, 1.5, 1.75, 2] },
+      cutWaits: bool('shorten loading and still parts'), joined: bool('one video: the before, then the after'), strip: bool('keep the info strip (default: removed)') } } },
   { name: 'evrec_before_after', description: 'Fix already in the code: records the after, swaps only the listed fix files back to the git version, records the before, restores and verifies by hash, compares. Never copy the project, stash or checkout. Without files it lists what differs.',
     inputSchema: { type: 'object', required: ['flow'], properties: { flow: str('flow name or path'), files: { type: 'array', items: { type: 'string' }, description: 'fix files only' }, ref: str('git version for the before (default HEAD)'),
       withNotes: bool('keep drawn texts'), network: bool('network panel'), lang: { type: 'string', enum: ['en', 'pt-BR'] } } } },
@@ -61,6 +64,10 @@ async function call(name, a = {}) {
     }
     case 'evrec_scan': return (await (await import('./scan.js')).scan({ root, users: a.users, routes: a.routes, viewports: a.viewports, themes: a.themes, app: a.app })).text;
     case 'evrec_compare': return (await (await import('./compare.js')).compare(a.before ?? a.flow, a.after, { root })).text;
+    case 'evrec_export': {
+      const r = await (await import('./export.js')).exportVideo(a.recording, { speed: a.speed, cutWaits: a.cutWaits, joined: a.joined, strip: a.strip, root });
+      return `video: ${r.file} (${r.mb} MB)`;
+    }
     case 'evrec_before_after': {
       const { resolveFlow } = await import('./index.js');
       const lines = [];

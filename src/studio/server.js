@@ -10,6 +10,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { HOME, outputDir, projectRoot, projectsDir, readGlobal } from '../config.js';
 import { addNote, read as readKnowledge, removeNote } from '../knowledge.js';
+import { appHeightOf, exportVideo, pairOf } from '../export.js';
 import { openExternal } from '../runtime.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -93,7 +94,7 @@ function serve(port, root) {
   const key = randomBytes(16).toString('hex'); // exigida em toda ação: outro site não a conhece / required on every action
   const base = projectsDir(root) ?? outputDir(root);
   const grouped = !!projectsDir(root);
-  let last = Date.now();
+  let last = Date.now(), exporting = false;
   setInterval(() => { if (Date.now() - last > IDLE_MS) process.exit(); }, 60e3).unref();
 
   const dirs = (d) => readdir(d, { withFileTypes: true }).then((l) => l.filter((x) => x.isDirectory() && !x.name.startsWith('.')).map((x) => x.name)).catch(() => []);
@@ -127,13 +128,14 @@ function serve(port, root) {
   }
 
   const TYPES = { '.mp4': 'video/mp4', '.png': 'image/png', '.jpg': 'image/jpeg', '.gif': 'image/gif', '.json': 'application/json', '.md': 'text/plain; charset=utf-8' };
-  async function file(req, res, f) {
+  async function file(req, res, f, download = false) {
     const { size } = await stat(f);
     const m = /bytes=(\d+)-(\d*)/.exec(req.headers.range ?? ''); // sem isto o vídeo não avança / without it the video cannot seek
     const start = m ? +m[1] : 0, end = m?.[2] ? Math.min(+m[2], size - 1) : size - 1;
     if (start > end) return res.writeHead(416).end();
     res.writeHead(m ? 206 : 200, { 'content-type': TYPES[path.extname(f).toLowerCase()], 'content-length': end - start + 1, 'accept-ranges': 'bytes', 'cache-control': 'no-cache',
-      'x-content-type-options': 'nosniff', ...(m && { 'content-range': `bytes ${start}-${end}/${size}` }) });
+      'x-content-type-options': 'nosniff', ...(m && { 'content-range': `bytes ${start}-${end}/${size}` }),
+      ...(download && { 'content-disposition': `attachment; filename="${path.basename(f).replace(/[^\w.-]/g, '_')}"` }) });
     createReadStream(f, { start, end }).on('error', () => res.destroy()).pipe(res);
   }
   async function body(req, max = 5000) {
@@ -177,6 +179,16 @@ function serve(port, root) {
           await rm(item.dir, { recursive: true, force: true });
           return send({ ok: true });
         }
+        if (u.pathname === '/api/export') {
+          if (exporting) return send({ error: 'busy' }, 409); // uma por vez, para não pesar na máquina / one at a time, to spare the machine
+          const b = await body(req);
+          exporting = true;
+          try {
+            const r = await exportVideo(item.dir, { speed: Number(b.speed ?? 1), strip: !!b.strip, cutWaits: !!b.cutWaits, joined: !!b.joined, root });
+            const owner = items.find((x) => path.resolve(x.dir) === path.resolve(r.dir)) ?? item;
+            return send({ id: owner.id, file: `exports/${r.name}`, name: r.name, mb: r.mb });
+          } finally { exporting = false; last = Date.now(); }
+        }
         if (u.pathname === '/api/rerecord') {
           const r = (await json(path.join(item.dir, 'result.json'))) ?? fromLegacy(await json(path.join(item.dir, 'resultado.json')));
           const o = r?.origin;
@@ -201,7 +213,8 @@ function serve(port, root) {
         const comparison = cmp ?? legacyComparison(legacyCmp);
         let beforeId = null;
         if (comparison?.before) beforeId = items.find((x) => path.resolve(x.dir) === path.resolve(comparison.before))?.id ?? null;
-        return send({ ...(r ?? fromLegacy(legacy)), requests: reqs ?? legacyRequests(legacyReqs), md: md ?? legacyMd, comparison, beforeId });
+        return send({ ...(r ?? fromLegacy(legacy)), requests: reqs ?? legacyRequests(legacyReqs), md: md ?? legacyMd, comparison, beforeId, hasPair: !!(await pairOf(item.dir)),
+          appHeight: appHeightOf(r, legacy, Number((r?.video?.resolution ?? legacy?.video?.resolucao)?.split('x')[1])) });
       }
       if (u.pathname === '/api/frame') {
         const q = path.join(item.dir, '.frames'), q2 = path.join(item.dir, '.quadros');
@@ -213,7 +226,7 @@ function serve(port, root) {
       if (u.pathname === '/api/file') {
         const f = path.resolve(item.dir, u.searchParams.get('f') ?? '');
         if (!f.startsWith(path.resolve(item.dir) + path.sep) || !TYPES[path.extname(f).toLowerCase()] || !existsSync(f)) return send({ error: 'file' }, 404);
-        return await file(req, res, f);
+        return await file(req, res, f, u.searchParams.has('download'));
       }
       send({ error: 'route' }, 404);
     } catch (e) { res.headersSent ? res.destroy() : send({ error: e.message }, e.code === 413 ? 413 : 500); }

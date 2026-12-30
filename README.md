@@ -41,6 +41,7 @@ Each run prints a few lines: the status, the failed checks, the findings and the
 | `evrec restore` | Undoes a pending before-after swap (normally automatic) |
 | `evrec scan` | Opens every route with every user and reports problems. `--viewport`, `--theme`. Needs no flow and never clicks |
 | `evrec compare <flow>` | Side-by-side video and per-step diff of the latest before/after pair |
+| `evrec export <folder\|flow>` | Another version of a finished video: no info strip, `--speed 1.25` to `2`, `--cut-waits`, `--joined`. Nothing is recorded again |
 | `evrec codegen <name>` | You click through the app once and get a draft flow |
 | `evrec login` | Manual login for SSO, captcha or phone MFA; the session is saved outside the repo |
 | `evrec knowledge [route]` | What is known about the project. `add "text" --route /x`, `remove <id>` |
@@ -141,12 +142,21 @@ evidence/<flow>/<date>[-viewport][-label]/
 
 The port comes from `--port`, then `EVREC_STUDIO_PORT`, then `evrec config set studioPort=N`, then `4777`. If that port is taken, the next free one is used and reported. A running studio is reused, and it stops by itself after 4 h idle.
 
+### Other versions of a video
+
+The player hides the info strip and changes the speed at once, and remembers both choices. **Download video** generates a file with the options you pick:
+
+- **Without the strip and faster** (1.25x to 2x): takes seconds. The image is copied, not compressed again, so there is no quality loss.
+- **Shorten waits** and **before and after in one video**: re-encoded, about a minute. Waits are found by counting the pixels that changed, so small changes on screen are kept.
+
+Files go to `exports/` inside the recording; the original video is never changed.
+
 ## AI agents
 
 - **Any agent with a shell:** run `evrec agents --write agents`. This adds a short section to `AGENTS.md`, which Codex, Cursor, Copilot, Gemini CLI and others read.
 - **Claude Code:** run `evrec agents --write claude`, which writes the `.claude/skills/evrec/SKILL.md` skill.
 - **Cursor:** run `evrec agents --write cursor`, which writes the `.cursor/rules/evrec.mdc` rule.
-- **MCP clients:** add a stdio server with command `evrec` and args `["mcp"]`. It exposes the tools `evrec_knowledge`, `evrec_config`, `evrec_inspect`, `evrec_write_flow`, `evrec_record`, `evrec_scan`, `evrec_compare`, `evrec_note` and `evrec_studio`.
+- **MCP clients:** add a stdio server with command `evrec` and args `["mcp"]`. It exposes the tools `evrec_knowledge`, `evrec_config`, `evrec_inspect`, `evrec_write_flow`, `evrec_record`, `evrec_scan`, `evrec_compare`, `evrec_export`, `evrec_note` and `evrec_studio`.
 
 ```json
 { "mcpServers": { "evrec": { "command": "evrec", "args": ["mcp"] } } }

@@ -98,7 +98,7 @@ export interface Evidence {
   title: string; label: string | null; viewport: string; user: string | null; baseURL: string; date: string; lang: string;
   version: { branch?: string; commit?: string; dirty?: boolean; api?: string | null; short: string };
   failure: { step: string; reason: string } | null; dir: string;
-  video: { file: string; mb: number; duration: number; resolution: string; fps: number } | null; gif: string | null; contactSheet: string | null;
+  video: { file: string; mb: number; duration: number; resolution: string; appHeight?: number; fps: number } | null; gif: string | null; contactSheet: string | null;
   prints: { file: string; label: string; t: number }[]; steps: { n: number; title: string; t: number; ok: boolean }[];
   notes: { kind: string; text: string; tone?: string; t: number }[]; checks: { description: string; ok: boolean; reason: string | null; t: number }[];
   problems: { text: string; t: number }[]; findings: Finding[]; warnings: string[]; requests: number; consoleErrors: number;

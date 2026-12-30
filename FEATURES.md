@@ -22,6 +22,7 @@ Status: `done` · `next` (being built) · `planned` · `idea`. Source: who raise
 | Before/after with safe swap | `evrec before-after`, watchdog, recovery on next command, `evrec restore` |
 | Scenarios | `--viewport` presets or WxH, `--theme`, `--app-locale`, `--pace`, combinations, `resize()`, `responsive()` |
 | Studio | live view, timeline, findings, network, compare, scan matrix, notes; EN/PT-BR; auto port |
+| Video export | `evrec export` and the studio's Download video: no info strip, 1x to 2x, shorter waits, before and after in one video; nothing is recorded again |
 | Agents | `evrec agents --write`, MCP server, compact output, exit codes |
 
 ## Next (block 1, approved)

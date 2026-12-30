@@ -405,7 +405,7 @@ export async function record(flowFile, opts = {}) {
   const onVideo = (l) => l.map((x) => ({ ...x, t: +toVideo(x.t).toFixed(2) }));
   const requests = onVideo(net.list()).map((r) => ({ ...r, messages: onVideo(r.messages) }));
   const video = withVideo ? await stat(path.join(dir, 'video.mp4')).then((s) => ({ file: 'video.mp4', mb: +(s.size / 1048576).toFixed(2),
-    duration: +toVideo(duration).toFixed(1), resolution: `${frame.width}x${frame.appHeight + frame.panelHeight}`, fps: FPS })).catch(() => null) : null;
+    duration: +toVideo(duration).toFixed(1), resolution: `${frame.width}x${frame.appHeight + frame.panelHeight}`, appHeight: frame.appHeight, fps: FPS })).catch(() => null) : null;
   if (video?.mb > 10) warnings.push(t('warn.bigVideo'));
   const result = {
     schema: 'evrec/evidence@1', kind: 'flow',

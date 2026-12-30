@@ -8,6 +8,7 @@ export { record, loadFlow, VIEWPORTS } from './recorder.js';
 export { inspect, describeConfig } from './inspect.js';
 export { scan } from './scan.js';
 export { compare } from './compare.js';
+export { exportVideo } from './export.js';
 export { codegen, manualLogin } from './codegen.js';
 export { brief, read as readKnowledge, addNote, removeNote } from './knowledge.js';
 export { loadConfig, outputDir, projectRoot } from './config.js';

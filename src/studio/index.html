@@ -139,6 +139,9 @@ textarea.input{height:auto;padding:9px 12px;resize:vertical;min-height:72px;line
 .legend span{display:inline-flex;align-items:center;gap:6px}.legend i{width:8px;height:8px;border-radius:2px;background:var(--c)}
 .ptools{display:flex;align-items:center;gap:6px;padding:10px 12px;border-top:1px solid var(--border);background:var(--panel)}
 .steps .item.cur{background:var(--accent-soft)}
+.ptools{flex-wrap:wrap}.field{margin-bottom:16px}.field .t{display:block;font-size:12px;font-weight:600;color:var(--muted);margin-bottom:6px}
+.check{display:flex;gap:10px;align-items:flex-start;padding:8px 0;cursor:pointer;font-weight:550}.check input{width:16px;height:16px;margin:2px 0 0;accent-color:var(--accent);flex:none}
+.check small{display:block;font-weight:400;color:var(--muted);font-size:12px}
 .tip{position:fixed;z-index:60;pointer-events:none;background:var(--text);color:var(--panel);font-size:12px;font-weight:500;padding:6px 9px;border-radius:7px;max-width:320px;box-shadow:var(--shadow-lg);opacity:0;transform:translateY(4px);transition:opacity 100ms,transform 100ms}
 .tip.on{opacity:1;transform:none}
 
@@ -290,6 +293,10 @@ const DICT = {
     toggleSide: 'Toggle sidebar', palPlaceholder: 'Search recordings, sections and actions', palRec: 'Recordings', palAct: 'Actions', palNav: 'Go to', navigate: 'navigate', open: 'open', esc: 'close',
     langEn: 'Switch to English', langPt: 'Switch to Portuguese', users: 'Users', routes: 'Routes', cellOf: 'Cell', scanLegend: 'OK no problems · PROBLEM findings · DENIED API 403 · EMPTY no content · REDIRECT moved · ERROR did not open',
     interruptedText: 'The recording stopped before writing its files.', of: 'of', viewport: 'Viewport', theme: 'Theme', locale: 'App locale', version: 'Version', user: 'User', label: 'Label', resize: 'Viewport change', highlight: 'Highlight', problem: 'Problem', check: 'Check', finding: 'Finding',
+    noStrip: 'Hide info strip', getVideo: 'Download video', getVideoText: 'Generated from this recording, without recording again. The original stays as it is.',
+    optClean: 'Without the info strip', optCleanHint: 'Only the application, no step names or URL.', optWaits: 'Shorten waits', optWaitsHint: 'Loading and still screens are cut; everything that changes stays.',
+    optJoined: 'Before and after in one video', optJoinedHint: 'First the problem, then the fix, with a title card for each.', fast: 'Ready in seconds, same quality.', slow: 'May take a minute or so. You can close this window.',
+    generate: 'Generate and download', generating: 'Generating...', videoReady: 'Video ready', busy: 'Another video is being generated. Try again in a moment.',
     agoNow: 'just now', saved: 'Note saved', projects: 'projects', recordings: 'recordings' },
   'pt-BR': { studio: 'Estúdio', search: 'Buscar gravações', filterAll: 'Todas', passed: 'Aprovado', failed: 'Reprovado', incomplete: 'Incompleto', live: 'Ao vivo', interrupted: 'Interrompido',
     online: 'Conectado', offline: 'Estúdio desligado', copyMd: 'Copiar Markdown', reveal: 'Abrir pasta', rerecord: 'Gravar de novo', del: 'Apagar gravação',
@@ -310,6 +317,10 @@ const DICT = {
     toggleSide: 'Mostrar ou ocultar a lista', palPlaceholder: 'Buscar gravações, seções e ações', palRec: 'Gravações', palAct: 'Ações', palNav: 'Ir para', navigate: 'navegar', open: 'abrir', esc: 'fechar',
     langEn: 'Mudar para inglês', langPt: 'Mudar para português', users: 'Usuários', routes: 'Rotas', cellOf: 'Célula', scanLegend: 'OK sem problemas · PROBLEM com achados · DENIED API 403 · EMPTY sem conteúdo · REDIRECT redirecionou · ERROR não abriu',
     interruptedText: 'A gravação parou antes de gerar os arquivos.', of: 'de', viewport: 'Tela', theme: 'Tema', locale: 'Idioma do app', version: 'Versão', user: 'Usuário', label: 'Rótulo', resize: 'Troca de tela', highlight: 'Destaque', problem: 'Problema', check: 'Verificação', finding: 'Achado',
+    noStrip: 'Ocultar faixa', getVideo: 'Baixar vídeo', getVideoText: 'Gerado a partir desta gravação, sem gravar de novo. O original continua como está.',
+    optClean: 'Sem a faixa de informações', optCleanHint: 'Só a aplicação, sem nome do passo nem URL.', optWaits: 'Encurtar esperas', optWaitsHint: 'Corta carregamentos e telas paradas; tudo que muda na tela fica.',
+    optJoined: 'Antes e depois em um vídeo só', optJoinedHint: 'Primeiro o problema, depois a correção, com um título para cada.', fast: 'Pronto em segundos, com a mesma qualidade.', slow: 'Pode levar cerca de um minuto. Você pode fechar esta janela.',
+    generate: 'Gerar e baixar', generating: 'Gerando...', videoReady: 'Vídeo pronto', busy: 'Outro vídeo está sendo gerado. Tente de novo em instantes.',
     agoNow: 'agora', saved: 'Nota salva', projects: 'projetos', recordings: 'gravações' },
 };
 const store = { get: (k, d) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
@@ -670,6 +681,56 @@ function statCard(k, v, small, tone = '') { return el('div', { class: `card stat
 
 /* video */
 const MARKS = { step: ['var(--accent)', 'step'], ok: ['var(--ok)', 'check'], fail: ['var(--bad)', 'check'], error: ['var(--bad)', 'finding'], warning: ['var(--warn)', 'finding'], problem: ['#e11d48', 'problem'], resize: ['var(--violet)', 'resize'], highlight: ['var(--info)', 'highlight'] };
+const view = { clean: store.get('evrec.clean', '0') === '1', rate: +store.get('evrec.rate', '1') };
+const setRate = (videos, r) => { view.rate = r; store.set('evrec.rate', String(r)); for (const v of videos) v.defaultPlaybackRate = v.playbackRate = r; };
+/** Esconde a faixa só na exibição; devolve a função que reaplica depois de trocar a opção. */
+/** Hides the strip on display only; returns the function that reapplies it after the option changes. */
+function fitVideo(v, appHeight) {
+  const apply = () => {
+    if (!v.videoHeight) return;
+    const cut = view.clean && appHeight < v.videoHeight ? (1 - appHeight / v.videoHeight) * 100 : 0;
+    if (CSS.supports('object-view-box', 'inset(0 0 1% 0)')) v.style.setProperty('object-view-box', cut ? `inset(0 0 ${cut}% 0)` : 'none');
+    else Object.assign(v.style, cut ? { aspectRatio: `${v.videoWidth}/${appHeight}`, objectFit: 'cover', objectPosition: 'top' } : { aspectRatio: '', objectFit: '', objectPosition: '' });
+  };
+  v.addEventListener('loadedmetadata', apply);
+  return apply;
+}
+function stripToggle(reapply) {
+  const b = el('button', { class: 'btn sm', type: 'button' });
+  const paint = () => { b.setAttribute('aria-pressed', String(view.clean)); b.textContent = `${view.clean ? '\u2713 ' : ''}${T('noStrip')}`; };
+  b.addEventListener('click', () => { view.clean = !view.clean; store.set('evrec.clean', view.clean ? '1' : '0'); paint(); reapply(); });
+  paint();
+  return b;
+}
+const rateButtons = (videos) => segmented([0.5, 1, 1.25, 1.5, 1.75, 2].map((r) => ({ value: r, label: `${r}x` })), view.rate, (r) => setRate(videos, r), T('speed'));
+
+/** Janela para gerar outra versão do vídeo; a geração continua mesmo se a janela for fechada. */
+/** Dialog to generate another version of the video; it keeps going even if the dialog is closed. */
+function exportBox(i, d, joined = false) {
+  const o = { speed: view.rate >= 1 ? view.rate : 1, clean: true, cutWaits: false, joined };
+  const hint = el('p', { style: { fontSize: '12.5px' } });
+  const paint = () => { hint.textContent = T(o.cutWaits || o.joined ? 'slow' : 'fast'); };
+  const check = (key, title, text) => el('label', { class: 'check' },
+    el('input', { type: 'checkbox', checked: o[key], onchange: (e) => { o[key] = e.target.checked; paint(); } }), el('span', {}, T(title), el('small', { text: T(text) })));
+  let release;
+  const close = () => { release(); back.remove(); };
+  const go = el('button', { class: 'btn primary', type: 'button', text: T('generate'), onclick: async () => {
+    go.disabled = true; go.textContent = T('generating');
+    try {
+      const r = await post('export', i.id, { speed: o.speed, strip: !o.clean, cutWaits: o.cutWaits, joined: o.joined });
+      el('a', { href: `${fileUrl(r.id, r.file)}&download=1`, download: r.name }).click();
+      toast(`${T('videoReady')}: ${r.name} (${r.mb} MB)`, 'ok');
+      if (back.isConnected) close();
+    } catch (e) { toast(e.message === 'busy' ? T('busy') : e.message, 'bad'); go.disabled = false; go.textContent = T('generate'); }
+  } });
+  const box = el('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'xt' }, el('h2', { id: 'xt', text: T('getVideo') }), el('p', { text: T('getVideoText') }),
+    el('div', { class: 'field' }, el('span', { class: 't', text: T('speed') }), segmented([1, 1.25, 1.5, 1.75, 2].map((r) => ({ value: r, label: `${r}x` })), o.speed, (r) => { o.speed = r; }, T('speed'))),
+    el('div', { class: 'field' }, check('clean', 'optClean', 'optCleanHint'), check('cutWaits', 'optWaits', 'optWaitsHint'), d.hasPair ? check('joined', 'optJoined', 'optJoinedHint') : null),
+    hint, el('div', { class: 'row-btn' }, el('button', { class: 'btn', type: 'button', text: T('close'), onclick: close }), go));
+  const back = el('div', { class: 'backdrop', onclick: (e) => { if (e.target === back) close(); } }, box);
+  paint(); document.body.append(back); release = trap(back, close); go.focus();
+}
+
 function videoView(i, d) {
   if (!d.video) return el('div', { class: 'card empty-card', text: T('noVideo') });
   const video = el('video', { controls: true, preload: 'metadata', src: fileUrl(i.id, d.video.file) });
@@ -696,10 +757,13 @@ function videoView(i, d) {
     cur?.classList.add('cur');
   };
   video.addEventListener('timeupdate', tick); video.addEventListener('seeked', tick);
-  const frame = () => { const c = document.createElement('canvas'); c.width = video.videoWidth; c.height = video.videoHeight; c.getContext('2d').drawImage(video, 0, 0); return c; };
+  const refit = fitVideo(video, d.appHeight);
+  setRate([video], view.rate);
+  const frame = () => { const c = document.createElement('canvas'); c.width = video.videoWidth; c.height = view.clean ? Math.min(d.appHeight, video.videoHeight) : video.videoHeight; c.getContext('2d').drawImage(video, 0, 0); return c; };
   const tools = el('div', { class: 'ptools' },
-    segmented([0.5, 1, 1.5, 2].map((r) => ({ value: r, label: `${r}x` })), 1, (r) => { video.playbackRate = r; }, T('speed')),
+    rateButtons([video]), stripToggle(refit),
     el('div', { class: 'spacer' }),
+    el('button', { class: 'btn sm primary', type: 'button', text: T('getVideo'), onclick: () => exportBox(i, d) }),
     ib('copy', T('copyFrame'), () => frame().toBlob((b) => copyImage(b), 'image/png')),
     ib('download', T('downloadFrame'), () => { const a = el('a', { href: frame().toDataURL('image/png'), download: `${i.name}-${mmss(video.currentTime).replace(':', 'm')}s.png` }); a.click(); }));
   if (S.seekTo != null) { const t = S.seekTo; S.seekTo = null; video.addEventListener('loadedmetadata', () => { video.currentTime = Math.max(0, t - 0.15); tick(); }, { once: true }); }
@@ -778,7 +842,9 @@ function compareView(i, d) {
   const head = el('div', { class: 'card-h' }, el('h3', { text: T('synced') }), el('span', { class: 'spacer' }), el('span', { class: 'tag', text: `${T('before')}: ${statusName(c.statusBefore)}` }), el('span', { class: 'tag', text: `${T('after')}: ${statusName(c.statusAfter)}` }));
   if (d.beforeId && d.video) {
     const vb = el('video', { muted: true, preload: 'metadata' }), va = el('video', { muted: true, preload: 'metadata', src: fileUrl(i.id, d.video.file) });
-    fetch(`/api/detail?id=${encodeURIComponent(d.beforeId)}`).then((r) => r.json()).then((bd) => { if (bd.video) vb.src = fileUrl(d.beforeId, bd.video.file); });
+    fetch(`/api/detail?id=${encodeURIComponent(d.beforeId)}`).then((r) => r.json()).then((bd) => { if (bd.video) { refits.push(fitVideo(vb, bd.appHeight)); vb.src = fileUrl(d.beforeId, bd.video.file); setRate([vb], view.rate); } });
+    const refits = [fitVideo(va, d.appHeight)];
+    setRate([va], view.rate);
     const range = el('input', { class: 'range', type: 'range', min: '0', max: '1000', value: '0', 'aria-label': T('tVideo') });
     let playing = false;
     const toggle = el('button', { class: 'btn sm', type: 'button', text: T('playBoth'), onclick: () => { playing = !playing; for (const v of [vb, va]) playing ? v.play().catch(() => {}) : v.pause(); toggle.textContent = playing ? T('pauseBoth') : T('playBoth'); } });
@@ -786,7 +852,8 @@ function compareView(i, d) {
     range.addEventListener('input', () => { const m = Math.max(va.duration || 0, vb.duration || 0) || 1; const t = (range.value / 1000) * m; va.currentTime = Math.min(t, va.duration || t); vb.currentTime = Math.min(t, vb.duration || t); });
     out.push(el('div', { class: 'card' }, head, el('div', { class: 'card-b' },
       el('div', { class: 'vids' }, el('div', { class: 'side' }, el('span', { class: 'lbl', style: { background: '#b42318' }, text: T('before') }), vb), el('div', { class: 'side' }, el('span', { class: 'lbl', style: { background: '#067647' }, text: T('after') }), va)),
-      range, el('div', { style: { display: 'flex', justifyContent: 'flex-end' } }, toggle))));
+      range, el('div', { style: { display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' } }, rateButtons([vb, va]), stripToggle(() => refits.forEach((f) => f())), el('span', { class: 'spacer' }), toggle,
+        d.hasPair ? el('button', { class: 'btn sm primary', type: 'button', text: T('getVideo'), onclick: () => exportBox(i, d, true) }) : null))));
   } else if (c.video) {
     out.push(el('div', { class: 'card' }, head, el('div', { class: 'card-b' }, el('video', { controls: true, src: fileUrl(i.id, c.video), style: { width: '100%', borderRadius: '10px', display: 'block' } }))));
   }
